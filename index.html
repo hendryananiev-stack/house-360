@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>360° Обзор дома</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #111;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    .viewer {
+      position: relative;
+      width: 100%;
+      max-width: 1200px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .viewer:active { cursor: grabbing; }
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .hint {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body>
+
+<div class="viewer" id="viewer">
+  <video id="vid" src="video.mp4" muted playsinline preload="auto"></video>
+  <div class="hint">↔ Потяните мышкой или пальцем, чтобы вращать 360°</div>
+</div>
+
+<script>
+  const viewer = document.getElementById('viewer');
+  const video = document.getElementById('vid');
+
+  let isDragging = false;
+  let startX = 0;
+  let targetTime = 0;
+  let currentTime = 0;
+  const sensitivity = 600; // Сколько пикселей сдвига мыши на полный оборот 360°
+
+  video.addEventListener('loadedmetadata', () => {
+    video.pause();
+    targetTime = 0;
+    currentTime = 0;
+  });
+
+  function startDrag(x) {
+    isDragging = true;
+    startX = x;
+  }
+
+  function onDrag(x) {
+    if (!isDragging || !video.duration) return;
+    const dx = x - startX;
+    startX = x;
+
+    const deltaTime = (dx / sensitivity) * video.duration;
+    targetTime = (targetTime + deltaTime) % video.duration;
+    if (targetTime < 0) targetTime += video.duration;
+  }
+
+  function endDrag() {
+    isDragging = false;
+  }
+
+  // События мыши (ПК)
+  viewer.addEventListener('mousedown', (e) => startDrag(e.clientX));
+  window.addEventListener('mousemove', (e) => onDrag(e.clientX));
+  window.addEventListener('mouseup', endDrag);
+
+  // События пальца (Телефон / Планшет)
+  viewer.addEventListener('touchstart', (e) => startDrag(e.touches[0].clientX));
+  window.addEventListener('touchmove', (e) => onDrag(e.touches[0].clientX));
+  window.addEventListener('touchend', endDrag);
+
+  // Плавная инерция при вращении
+  function update() {
+    if (video.duration && video.readyState >= 2) {
+      let diff = targetTime - currentTime;
+      if (Math.abs(diff) > video.duration / 2) {
+        diff = diff > 0 ? diff - video.duration : diff + video.duration;
+      }
+      if (Math.abs(diff) > 0.001) {
+        currentTime = (currentTime + diff * 0.25) % video.duration;
+        if (currentTime < 0) currentTime += video.duration;
+        video.currentTime = currentTime;
+      }
+    }
+    requestAnimationFrame(update);
+  }
+  update();
+</script>
+
+</body>
+</html>
