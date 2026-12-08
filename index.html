@@ -2,18 +2,19 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>360° Обзор дома</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body {
       background: #111;
       display: flex;
       justify-content: center;
       align-items: center;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
-      font-family: sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .viewer {
       position: relative;
@@ -36,21 +37,23 @@
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.72);
       color: #fff;
       padding: 8px 18px;
       border-radius: 20px;
       font-size: 14px;
+      white-space: nowrap;
       pointer-events: none;
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
   </style>
 </head>
 <body>
 
 <div class="viewer" id="viewer">
-  <video id="vid" src="video.mp4" muted playsinline preload="auto"></video>
-  <div class="hint">↔ Потяните мышкой или пальцем, чтобы вращать 360°</div>
+  <video id="vid" src="video.mp4#t=0.001" muted playsinline webkit-playsinline preload="auto"></video>
+  <div class="hint" id="hint">↔ Потяните пальцем или мышкой, чтобы вращать 360°</div>
 </div>
 
 <script>
@@ -61,15 +64,28 @@
   let startX = 0;
   let targetTime = 0;
   let currentTime = 0;
-  const sensitivity = 600; // Сколько пикселей сдвига мыши на полный оборот 360°
+  let unlocked = false;
+  const sensitivity = 500;
+
+  // Разблокировка видеоплеера для iOS Safari при первом касании
+  function unlockVideo() {
+    if (unlocked) return;
+    const p = video.play();
+    if (p !== undefined) {
+      p.then(() => {
+        video.pause();
+        unlocked = true;
+      }).catch(() => {});
+    }
+  }
 
   video.addEventListener('loadedmetadata', () => {
     video.pause();
-    targetTime = 0;
-    currentTime = 0;
+    video.currentTime = 0.01;
   });
 
   function startDrag(x) {
+    unlockVideo();
     isDragging = true;
     startX = x;
   }
@@ -93,9 +109,15 @@
   window.addEventListener('mousemove', (e) => onDrag(e.clientX));
   window.addEventListener('mouseup', endDrag);
 
-  // События пальца (Телефон / Планшет)
-  viewer.addEventListener('touchstart', (e) => startDrag(e.touches[0].clientX));
-  window.addEventListener('touchmove', (e) => onDrag(e.touches[0].clientX));
+  // События пальца (iPhone / Android)
+  viewer.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) startDrag(e.touches[0].clientX);
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 0) onDrag(e.touches[0].clientX);
+  }, { passive: true });
+
   window.addEventListener('touchend', endDrag);
 
   // Плавная инерция при вращении
